@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.7] - 2026-12-18
+
+### Fixed
+
+- `SafeConcat` stream-copy path now rewrites packet PTS/DTS/duration in exact `1/(fps*512)` ticks via `-bsf:v setts=time_base=1/<fps*512>:ts=N*512:duration=512` and falls back to CFR re-encode for B-frame/edit-list inputs, preventing FFmpeg concat demuxer microsecond rounding from introducing 1-tick `stts` deltas (`511`/`513`) that break TorchCodec approximate seeking in LeRobot training
+- `ValidateMP4` now inspects MP4 `moov/mdhd/stts` atoms to enforce uniform `timescale/fps` sample deltas and exact `mdhd` duration (`avg_frame_rate == fps/1`)
+
 ## [1.2.6] - 2026-10-22
 
 ### Added
@@ -66,7 +73,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Episode stats modes: `sampled` and `full`
 - Video `features[].info` via ffprobe
 
-[Unreleased]: https://github.com/ioai-tech/lerobot-go/compare/v1.2.5...HEAD
+[Unreleased]: https://github.com/ioai-tech/lerobot-go/compare/v1.2.7...HEAD
+[1.2.7]: https://github.com/ioai-tech/lerobot-go/compare/v1.2.6...v1.2.7
+[1.2.6]: https://github.com/ioai-tech/lerobot-go/compare/v1.2.5...v1.2.6
 [1.2.5]: https://github.com/ioai-tech/lerobot-go/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/ioai-tech/lerobot-go/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/ioai-tech/lerobot-go/releases/tag/v1.2.3

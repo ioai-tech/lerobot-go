@@ -51,17 +51,21 @@ func SafeConcat(ctx context.Context, locator Locator, inputs []string, output st
 	}
 	counts := make([]int, len(inputs))
 	frames := 0
-	counted := true
+	canCopy := true
 	for i, in := range inputs {
+		if !canStreamCopyExactCFR(in) {
+			canCopy = false
+			break
+		}
 		n, err := probeFrameCount(ctx, locator, in)
 		if err != nil {
-			counted = false
+			canCopy = false
 			break
 		}
 		counts[i] = n
 		frames += n
 	}
-	if counted && frames > 0 {
+	if canCopy && frames > 0 {
 		if err := concatCopy(ctx, ffmpeg, inputs, counts, output, fps); err == nil {
 			if err := ValidateMP4(ctx, locator, output, frames, fps); err == nil {
 				return nil
@@ -78,20 +82,31 @@ func concatCopy(ctx context.Context, ffmpeg string, inputs []string, counts []in
 		return err
 	}
 	defer func() { _ = os.Remove(listFile) }()
-	args := []string{
-		"-y", "-hide_banner", "-loglevel", "error",
-		"-f", "concat", "-safe", "0", "-i", listFile,
-		"-an", "-sn",
-		"-c:v", "copy",
-		"-video_track_timescale", strconv.Itoa(fps * 512),
-		"-movflags", "+faststart",
-		output,
-	}
+	args := concatCopyArgs(listFile, output, fps)
 	cmd := exec.CommandContext(ctx, ffmpeg, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("copy concat failed: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// concatCopyArgs builds the stream-copy concat command with exact integer CFR
+// timestamps. Rewriting PTS/DTS/duration in the 1/(fps*512) timebase via setts
+// prevents FFmpeg's concat demuxer from accumulating microsecond rounding error
+// across many episodes (which would otherwise emit 511/513-tick stts deltas and
+// break TorchCodec approximate seeking).
+func concatCopyArgs(listFile, output string, fps int) []string {
+	ts := fps * 512
+	return []string{
+		"-y", "-hide_banner", "-loglevel", "error",
+		"-f", "concat", "-safe", "0", "-i", listFile,
+		"-an", "-sn",
+		"-c:v", "copy",
+		"-bsf:v", fmt.Sprintf("setts=time_base=1/%d:ts=N*512:duration=512", ts),
+		"-video_track_timescale", strconv.Itoa(ts),
+		"-movflags", "+faststart",
+		output,
+	}
 }
 
 // concatCFR re-encodes segments through the concat demuxer (one file at a time)

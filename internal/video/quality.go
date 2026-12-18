@@ -62,6 +62,9 @@ func ValidateMP4(ctx context.Context, locator Locator, path string, expectedFram
 				return fmt.Errorf("video duration mismatch for %s: got=%.3f expected=%.3f", path, dur, want)
 			}
 		}
+		if err := validateExactCFRContainer(path, expectedFrames, fps); err != nil {
+			return err
+		}
 		if err := validateExactFPSTimestamps(ctx, ffprobe, path, expectedFrames, fps); err != nil {
 			return err
 		}
