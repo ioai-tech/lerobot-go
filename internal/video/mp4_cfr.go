@@ -138,7 +138,8 @@ func readMP4MoovBox(path string) ([]byte, error) {
 		size := int64(binary.BigEndian.Uint32(hdr[0:4]))
 		boxType := string(hdr[4:8])
 		hdrLen := int64(8)
-		if size == 1 {
+		switch size {
+		case 1:
 			if pos+16 > fileSize {
 				return nil, fmt.Errorf("truncated extended mp4 box %q", boxType)
 			}
@@ -147,7 +148,7 @@ func readMP4MoovBox(path string) ([]byte, error) {
 			}
 			size = int64(binary.BigEndian.Uint64(hdr[8:16]))
 			hdrLen = 16
-		} else if size == 0 {
+		case 0:
 			size = fileSize - pos
 		}
 		if size < hdrLen || pos+size > fileSize {
@@ -175,7 +176,8 @@ func walkMP4Boxes(data []byte, fn func(boxType string, payload []byte) error) er
 		size := int(binary.BigEndian.Uint32(data[pos : pos+4]))
 		boxType := string(data[pos+4 : pos+8])
 		hdrLen := 8
-		if size == 1 {
+		switch size {
+		case 1:
 			if pos+16 > len(data) {
 				return fmt.Errorf("truncated extended box %q", boxType)
 			}
@@ -185,7 +187,7 @@ func walkMP4Boxes(data []byte, fn func(boxType string, payload []byte) error) er
 			}
 			size = int(ext)
 			hdrLen = 16
-		} else if size == 0 {
+		case 0:
 			size = len(data) - pos
 		}
 		if size < hdrLen || pos+size > len(data) {
